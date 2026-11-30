@@ -1,98 +1,301 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import React from 'react';
+
+import {
+  View,
+  Text,
+  TextInput,
+  StyleSheet,
+  ScrollView,
+} from 'react-native';
+
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
 
 export default function HomeScreen() {
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <SafeAreaView style={styles.container}>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      {/* CAMPUS HEADER */}
+      <View style={styles.header}>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+        <View style={styles.topRow}>
+          <View style={styles.brandContainer}>
+            <Text style={styles.brand}>
+              CAMPUSSTORE
+            </Text>
+
+            <Text style={styles.tagline}>
+              Ready for your next class
+            </Text>
+          </View>
+
+          <View style={styles.profileIcon}>
+            <Text style={styles.profileEmoji}>
+              🎒
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.locationRow}>
+          <Text style={styles.locationIcon}>
+            📍
+          </Text>
+
+          <View style={styles.locationDetails}>
+            <Text style={styles.locationTitle}>
+              North Campus
+            </Text>
+
+            <Text style={styles.address}>
+              Hostel Block C
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* SEARCH SECTION (uncontrolled for now — no state yet) */}
+      <View style={styles.searchSection}>
+        <View style={styles.searchContainer}>
+
+          <Text style={styles.searchIcon}>
+            🔍
+          </Text>
+
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search notebooks, snacks, bottles…"
+            placeholderTextColor="#94A3B8"
+            accessibilityLabel="Search CampusStore"
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        </View>
+      </View>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      {/* SCROLLABLE MAIN CONTENT */}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+
+        {/* CATEGORY SECTION (cards come in Assignment 2) */}
+        <View style={styles.categorySection}>
+
+          <Text style={styles.sectionTitle}>
+            Shop by Category
+          </Text>
+
+          <Text style={styles.introText}>
+            Everything a hostel day needs — stationery for lectures, snacks for
+            late-night study, bottles for the walk to class. Category cards are
+            coming next.
+          </Text>
+
+        </View>
+
+        {/* STORE INFO CARD */}
+        <View style={styles.infoCard}>
+
+          <View style={styles.infoIcon}>
+            <Text style={styles.infoEmoji}>
+              🕗
+            </Text>
+          </View>
+
+          <View style={styles.infoDetails}>
+            <Text style={styles.infoTitle}>
+              Open 8 AM – 11 PM
+            </Text>
+
+            <Text style={styles.infoText}>
+              Student Centre, Ground Floor
+            </Text>
+          </View>
+
+        </View>
+
+      </ScrollView>
+
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
+  },
+
+  // CAMPUS HEADER
+  header: {
+    backgroundColor: '#1E3A8A',
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 24,
+  },
+
+  topRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  safeArea: {
+
+  brandContainer: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
   },
-  heroSection: {
-    alignItems: 'center',
+
+  brand: {
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 2,
+    color: '#FBBF24',
+  },
+
+  tagline: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+    marginTop: 4,
+  },
+
+  profileIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 12,
+  },
+
+  profileEmoji: {
+    fontSize: 24,
+  },
+
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 18,
+  },
+
+  locationIcon: {
+    fontSize: 20,
+    marginRight: 8,
+  },
+
+  locationDetails: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
   },
-  title: {
-    textAlign: 'center',
+
+  locationTitle: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
   },
-  code: {
-    textTransform: 'uppercase',
+
+  address: {
+    fontSize: 13,
+    color: '#CBD5E1',
+    marginTop: 2,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+
+  // SEARCH SECTION
+  searchSection: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 52,
+  },
+
+  searchIcon: {
+    fontSize: 18,
+    marginRight: 10,
+  },
+
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#0F172A',
+    paddingVertical: 0,
+  },
+
+  // SCROLL VIEW
+  scrollView: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 40,
+  },
+
+  // CATEGORY SECTION
+  categorySection: {
+    marginBottom: 20,
+  },
+
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#0F172A',
+    marginBottom: 8,
+  },
+
+  introText: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#64748B',
+  },
+
+  // STORE INFO CARD
+  infoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    padding: 14,
+  },
+
+  infoIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FBBF24',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+
+  infoEmoji: {
+    fontSize: 22,
+  },
+
+  infoDetails: {
+    flex: 1,
+  },
+
+  infoTitle: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#0F172A',
+  },
+
+  infoText: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 2,
   },
 });

@@ -1,56 +1,63 @@
-# Welcome to your Expo app 👋
+# 🎒 CampusStore — Campus Essentials Browser (React Native + Expo)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Browse stationery, snacks, study gear, bottles and room essentials around campus. Browsing only — no checkout.
 
-## Get started
+![Demo](docs/demo/assignment-1-preview.gif)
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run it
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Scan the QR code with **Expo Go** on your phone, or press `i` (iOS Simulator), `a` (Android emulator) or `w` (web).
 
-### Other setup steps
+**Tech:** Expo SDK 58 · React Native · TypeScript · Expo Router · `StyleSheet` only (no UI libraries).
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Milestones
 
-## Learn more
+| Tag | What changed | Demo | Screens |
+|-----|--------------|------|---------|
+| [assignment-1](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-1) | Static CampusStore home: header, location row, search box, "Shop by Category" section | [video](docs/demo/assignment-1.mp4) | [1](docs/screenshots/a1-01-home.png) · [2](docs/screenshots/a1-02-search-typing.png) |
 
-To learn more about developing your project with Expo, look at the following resources:
+---
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Assignment 1 — Foundation: CampusStore Home
 
-## Join the community
+**Concepts:** Expo · `View` · `Text` · `SafeAreaView` · `StyleSheet` · Flexbox · `ScrollView` · `TextInput`
 
-Join our community of developers creating universal apps.
+**What I built** (mapped to the spec requirements)
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+1. The Expo app opens on a phone/emulator and shows the **CampusStore Home** screen (`src/app/index.tsx`).
+2. **Header** (navy) with the app name `CAMPUSSTORE`, the tagline *"Ready for your next class"*, a 🎒 profile circle, and a location row *"📍 North Campus · Hostel Block C"*. The top row and the location row both use `flexDirection: 'row'`.
+3. **Search box**: a `TextInput` with the placeholder *"Search notebooks, snacks, bottles…"* next to a 🔍 icon. It is **uncontrolled** for now (no state yet).
+4. **ScrollView** with a **"Shop by Category"** title, a short intro text and a store-timings info card. No category cards yet; they come in Assignment 2.
+5. All styles live in one `StyleSheet.create` block: padding, alignment, white-on-navy contrast, a light screen background and a font-size hierarchy (28 / 20 / 15 / 13).
+6. The screen sits inside `SafeAreaView` (from `react-native-safe-area-context`), and every piece of text is inside a `<Text>`. There is no raw text inside a `View`.
+
+**How to test**
+
+1. Run `npx expo start` and open the app. Home loads with no red screen.
+2. Check that the header shows the brand, tagline, 🎒 badge and location.
+3. Tap the search box and type `notebook`. The keyboard opens and the text appears.
+4. Scroll the content area. "Shop by Category", the intro text and the info card are visible.
+5. On a small phone (iPhone SE size), all text is still readable and nothing hides under the notch.
+
+**Screenshots**
+
+<img src="docs/screenshots/a1-01-home.png" width="250" alt="CampusStore home screen" /> <img src="docs/screenshots/a1-02-search-typing.png" width="250" alt="Typing in the search box" />
+
+**Change summary**
+
+- `src/app/index.tsx`: replaced the Expo welcome screen with the CampusStore `HomeScreen` (header, location, search, ScrollView section).
+- `app.json` / `package.json`: renamed the app to **CampusStore** (`slug: campusstore-mobile`, `scheme: campusstore`).
+- `src/components/app-tabs.web.tsx`, `src/hooks/use-color-scheme.web.ts`: one-line fixes to the SDK 58 template so that `npx tsc --noEmit` and `npx expo lint` pass.
+- `README.md`, `LEARNINGS.md`, `docs/`: project docs, revision notes, screenshots, demo video and the submission sheet.
+
+## Checks
+
+```bash
+npx tsc --noEmit   # TypeScript: 0 errors
+npx expo lint      # ESLint: 0 problems
+```

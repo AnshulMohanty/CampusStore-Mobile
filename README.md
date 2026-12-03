@@ -2,7 +2,7 @@
 
 Browse stationery, snacks, study gear, bottles and room essentials around campus. Browsing only — no checkout.
 
-![Demo](docs/demo/assignment-2-preview.gif)
+![Demo](docs/demo/assignment-3-preview.gif)
 
 ## Run it
 
@@ -19,8 +19,46 @@ Scan the QR code with **Expo Go** on your phone, or press `i` (iOS Simulator), `
 
 | Tag | What changed | Demo | Screens |
 |-----|--------------|------|---------|
+| [assignment-3](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-3) | Root Stack + `(tabs)` layout, one dynamic `/category/[id]` screen, `router.push` with params, `find` + `?.`/`??` fallback, "Category not found" | [video](docs/demo/assignment-3.mp4) | [1](docs/screenshots/a3-01-category-detail.png) · [2](docs/screenshots/a3-02-not-found.png) |
 | [assignment-2](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-2) | Controlled search with ✕ and preview, typed `Category` data, reusable `CategoryCard`, 3-column grid, category Alert | [video](docs/demo/assignment-2.mp4) | [1](docs/screenshots/a2-01-search-preview.png) · [2](docs/screenshots/a2-02-category-grid.png) |
 | [assignment-1](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-1) | Static CampusStore home: header, location row, search box, "Shop by Category" section | [video](docs/demo/assignment-1.mp4) | [1](docs/screenshots/a1-01-home.png) · [2](docs/screenshots/a1-02-search-typing.png) · [3](docs/screenshots/a1-03-small-phone.png) |
+
+---
+
+## Assignment 3 — Category Navigation
+
+**Concepts:** root `Stack` + `(tabs)` layout · Expo Router · `useRouter().push` · dynamic route `[id]` · `useLocalSearchParams` · `find` · optional chaining `?.` · nullish fallback `??` · conditional rendering
+
+**What I built** (mapped to the spec requirements)
+
+1. **Layouts**: `src/app/_layout.tsx` is now a root **Stack**. Its first screen is the `(tabs)` group (`headerShown: false`), and `src/app/(tabs)/_layout.tsx` renders the existing native tab navigator (`AppTabs`). Home and Explore were moved into `(tabs)/` with `git mv`, and both tabs still work.
+2. **One dynamic screen**: `src/app/category/[id].tsx` handles every category. There's no screen file per category.
+3. **Navigation**: Home calls `useRouter()` at the top level. `handleCategoryPress` (which replaced A2's Alert) runs `router.push({ pathname: '/category/[id]', params: { id: category.id } })`.
+4. **Lookup**: the category screen reads `id` with `useLocalSearchParams<{ id: string }>()` and finds its category with `categories.find(item => item.id === id)`.
+5. **Details + title**: the screen shows the category image, name, "Category ID: …" and a **"🛍️ Products coming next"** placeholder. The header title is `category?.name ?? 'Category'` via `<Stack.Screen options={…} />`.
+6. **Invalid id**: `/category/999` shows **"🧭 Category not found"** with no crash. The header Back button returns to Home. `unstable_settings.anchor = '(tabs)'` keeps Home underneath even when a category URL is opened directly, so Back always works.
+
+The Stack header uses the CampusStore navy with white text. The category screen uses `SafeAreaView edges={['bottom']}` because the header already covers the top.
+
+**How to test**
+
+1. Tap each of the 6 category cards. Each opens `/category/<id>` with the right header title, image, name and ID, and with **no tab bar**.
+2. Tap the header Back button. You're back on Home with the search box and grid as before.
+3. Switch Home ⇄ Explore with the tab bar.
+4. Open `/category/999` (web: `http://localhost:8081/category/999`; simulator: `xcrun simctl openurl booted "exp://127.0.0.1:8081/--/category/999"`). It shows "Category not found" with the header title "Category", and Back returns Home.
+5. A1/A2 still work: type in search, see the preview, tap ✕.
+
+**Screenshots**
+
+<img src="docs/screenshots/a3-01-category-detail.png" width="250" alt="Stationery category detail screen" /> <img src="docs/screenshots/a3-02-not-found.png" width="250" alt="Category not found for /category/999" />
+
+**Change summary**
+
+- `src/app/_layout.tsx`: rewritten as the root `Stack` with a navy header theme, the `(tabs)` screen and `unstable_settings.anchor`.
+- `src/app/(tabs)/_layout.tsx` (new): renders `AppTabs`. `src/app/(tabs)/index.tsx` and `src/app/(tabs)/explore.tsx` were moved here with `git mv`.
+- `src/app/(tabs)/index.tsx`: `useRouter` + `router.push` replace the A2 Alert.
+- `src/app/category/[id].tsx` (new): the dynamic category screen with `find`, `?.`/`??`, found and not-found UIs.
+- `LEARNINGS.md`: A3 cards (navigation tree, URL→file table, params flow, find/`?.`/`??` truth table, safe-area edges) and viva answers Q5–Q7.
 
 ---
 

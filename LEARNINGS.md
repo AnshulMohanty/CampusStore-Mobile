@@ -30,6 +30,15 @@ mindmap
       Pressable, Image, Alert
       map + key
       flexWrap grid
+    A3 Navigation
+      Root Stack
+      (tabs) route group
+      Dynamic route [id]
+      useRouter push
+      useLocalSearchParams
+      find
+      ?. and ??
+      SafeAreaView edges
 ```
 
 ---
@@ -519,6 +528,162 @@ Set `categoryWrapper.width` to `'50%'`.
 
 ---
 
+## A3 · Category Navigation
+
+### A3 · Stack + Tabs (the navigation tree)
+
+> **One-liner:** **Tabs** switch between top-level screens (Home ⇄ Explore); a **Stack** opens a screen *on top* (Category) and Back removes it.
+
+**Picture it**
+
+```mermaid
+flowchart TD
+  R["Root Stack<br/>src/app/_layout.tsx"] --> T["(tabs) group — headerShown: false<br/>src/app/(tabs)/_layout.tsx → AppTabs"]
+  R --> C["category/[id]<br/>src/app/category/[id].tsx<br/>header + back button, no tab bar"]
+  T --> H["index → Home  /"]
+  T --> E["explore → Explore  /explore"]
+```
+
+**Code I wrote** (`src/app/_layout.tsx:11-29`)
+
+```tsx
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
+…
+<Stack screenOptions={{ headerStyle: { backgroundColor: '#1E3A8A' }, headerTintColor: '#FFFFFF' }}>
+  <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Home' }} />
+</Stack>
+```
+
+**Explain it like the viva:** The root `_layout.tsx` is a Stack. Its first screen is the whole `(tabs)` group, so Home and Explore keep their tab bar. I hide the Stack header for the tabs (`headerShown: false`) because Home already has its own navy header. When I push `category/[id]`, it slides on top of the tabs: it gets the Stack's header with a title and back button, and no tab bar. `title: 'Home'` names the tabs screen, so the iOS back button reads "Home". `anchor: '(tabs)'` tells Expo Router to keep Home underneath even when a category is opened straight from a link (like `/category/999`), so Back always works.
+
+**Common mistake:** hiding the header for *every* Stack screen (`screenOptions={{ headerShown: false }}`). The category screen then has no title and no back button.
+
+**Quick self-test**
+
+<details><summary>Why does the category screen have no tab bar?</summary>
+
+It lives in the root Stack, *outside* the `(tabs)` group, so it's drawn on top of the tabs instead of inside them.
+</details>
+
+---
+
+### A3 · URL → file mapping (Expo Router)
+
+> **One-liner:** every file in `src/app/` is a screen and its path is the URL. `(group)` folders don't appear in the URL, and `[id]` matches any value.
+
+| URL | File that renders | `id` |
+|---|---|---|
+| `/` | `src/app/(tabs)/index.tsx` | – |
+| `/explore` | `src/app/(tabs)/explore.tsx` | – |
+| `/category/1` | `src/app/category/[id].tsx` | `'1'` |
+| `/category/4` | `src/app/category/[id].tsx` (same file!) | `'4'` |
+| `/category/999` | `src/app/category/[id].tsx` | `'999'` → not found |
+
+**Explain it like the viva:** I wrote **one** screen file for all categories. The square brackets make `id` a variable part of the URL. The parentheses in `(tabs)` only group files that share a layout; they are left out of the URL, so Home is `/`, not `/(tabs)`.
+
+**Common mistake:** creating `stationery.tsx`, `snacks.tsx`, … one per category. Six copies of the same code, and a new category would need a new file.
+
+---
+
+### A3 · `router.push` and route params
+
+> **One-liner:** `router.push(...)` opens a new screen on top of the Stack (Back returns); the `params` fill in the `[id]` part of the URL.
+
+**Picture it**
+
+```mermaid
+flowchart LR
+  T["Tap 'Study Gear' card"] --> P["router.push({ pathname: '/category/[id]', params: { id: '3' } })"]
+  P --> U["URL /category/3"]
+  U --> L["useLocalSearchParams() → { id: '3' }"]
+  L --> F["categories.find(item => item.id === '3')"]
+```
+
+**Code I wrote** (`src/app/(tabs)/index.tsx:24`, `33-36`)
+
+```tsx
+const router = useRouter();
+…
+router.push({
+  pathname: '/category/[id]',
+  params: { id: category.id },
+});
+```
+
+and in `src/app/category/[id].tsx:19`:
+
+```tsx
+const { id } = useLocalSearchParams<{ id: string }>();
+```
+
+**Explain it like the viva:** `useRouter` is a Hook, so I call it once at the top of `HomeScreen`, not inside the tap handler. `router.push` is called *inside* `handleCategoryPress` because navigation should happen only when the user taps, not while the screen is drawing. `push` adds to the history so Back works; `replace` would swap the current screen and Back would skip it. On the other side, `useLocalSearchParams<{ id: string }>()` reads `id` from the URL. It is always a **string** (`'3'`, not `3`), which is why my `Category.id` is a string too.
+
+**Common mistake:** calling `useRouter()` inside the click handler (breaks the Rules of Hooks), or comparing `item.id === Number(id)` and getting no match.
+
+**Quick self-test**
+
+<details><summary>What is <code>id</code> at <code>/category/3</code>?</summary>
+
+The string `'3'`.
+</details>
+
+<details><summary>What's the difference between <code>push</code> and <code>replace</code>?</summary>
+
+`push` adds a screen on top (Back returns). `replace` swaps the current screen (Back goes to the one before it).
+</details>
+
+---
+
+### A3 · `find`, `?.` and `??`
+
+> **One-liner:** `find` returns the **first** matching item or `undefined`; `?.` reads a property safely; `??` supplies a fallback when the left side is `null`/`undefined`.
+
+**Code I wrote** (`src/app/category/[id].tsx:22`, `29`, `31`)
+
+```tsx
+const category = categories.find((item) => item.id === id);
+
+<Stack.Screen options={{ title: category?.name ?? 'Category' }} />
+
+{category ? ( /* found UI */ ) : ( /* "Category not found" */ )}
+```
+
+**Truth table**
+
+| URL | `category` | `category?.name` | `category?.name ?? 'Category'` | UI |
+|---|---|---|---|---|
+| `/category/1` | `{ id: '1', name: 'Stationery', … }` | `'Stationery'` | `'Stationery'` | found |
+| `/category/999` | `undefined` | `undefined` (no crash) | `'Category'` | not found |
+
+**Explain it like the viva:** For an unknown id, `find` gives `undefined`. Writing `category.name` would crash ("cannot read property 'name' of undefined"). `category?.name` stops early and gives `undefined` instead, and `?? 'Category'` turns that into a sensible header title. Then the ternary `category ? … : …` picks which UI to draw, so `/category/999` shows "Category not found" instead of crashing.
+
+**Common mistake:** using `||` instead of `??`. `||` also replaces valid "falsy" values like `0` or `''`; `??` only replaces `null`/`undefined`.
+
+**Quick self-test**
+
+<details><summary>What does <code>categories.find(c =&gt; c.id === '999')</code> return?</summary>
+
+`undefined`. `find` returns one item or `undefined`, never an array.
+</details>
+
+---
+
+### A3 · Safe-area edges under a Stack header
+
+> **One-liner:** `edges` chooses which sides SafeAreaView pads.
+
+**Code I wrote** (`src/app/category/[id].tsx:26`)
+
+```tsx
+<SafeAreaView style={styles.container} edges={['bottom']}>
+```
+
+**Explain it like the viva:** The Stack header already sits below the status bar and notch, so padding the top again would leave an empty gap. I only protect the bottom (the home indicator).
+
+---
+
 ## 🎤 Viva answers (simple words, filled in as I go)
 
 | # | Question | My answer |
@@ -527,12 +692,17 @@ Set `categoryWrapper.width` to `'50%'`.
 | Q2 | Why is the search input "controlled"? | Its text lives in React state. `value={searchQuery}` makes the input show the state, and `onChangeText={setSearchQuery}` updates the state on every keystroke. React is the single source of truth, so my code can read the text (for the preview) and clear it (✕ → `setSearchQuery('')`). |
 | Q3 | Why typed `Category[]` and `Product[]`? | The type is a contract for every item's shape. TypeScript catches a missing `image` or a number `id` while I'm coding, gives autocomplete, and guarantees that `CategoryCard` always gets a `name` and `image` to show. Untyped objects would only fail at runtime, on the phone. *(Product[]: Assignment 4)* |
 | Q4 | Why does `product.categoryId` refer to `category.id`? | *(Assignment 4)* |
-| Q5 | What happens with an unknown category ID? | *(Assignment 3)* |
-| Q6 | Why is `router.push` inside a press callback? | *(Assignment 3)* |
-| Q7 | Why `find` for the category but `filter` for products? | *(Assignment 3/4)* |
+| Q5 | What happens with an unknown category ID? | The `[id]` screen still opens (it matches any id), but `categories.find` returns `undefined`. I never read `category.name` directly: the title uses `category?.name ?? 'Category'`, and a ternary shows the "Category not found" view instead of the details. So `/category/999` shows a friendly message, and Back still returns Home. No crash. |
+| Q6 | Why is `router.push` inside a press callback? | Navigation must happen only when the user taps. Inside the callback, `router.push` runs on the tap. If I called it directly in the component body, it would run on every render and navigate immediately. (The `useRouter()` Hook itself is called once at the top level, as Hooks must be.) |
+| Q7 | Why `find` for the category but `filter` for products? | I need exactly **one** category for the screen, so `find` (first match or `undefined`). A category has **many** products, so `filter` (an array of every match, maybe empty). *(products: Assignment 4)* |
 | Q8 | What does `renderItem` receive and what does `keyExtractor` return? | *(Assignment 5)* |
 | Q9 | When is FlatList better than ScrollView + map? | *(Assignment 5)* |
 | Q10 | Why is ADD only an Alert? | *(Assignment 4)* |
+
+**Extra A3 questions to be ready for**
+- *Explain the `[id]` route.* `src/app/category/[id].tsx` is one screen for every category. The brackets make `id` a URL variable: `/category/3` renders this file with `id = '3'`, which I read with `useLocalSearchParams`.
+- *Why doesn't `(tabs)` appear in the URL?* Parentheses make a route *group*: it shares a layout (the tab bar) but is left out of the path.
+- *Stack vs Tabs?* Tabs switch between sibling top-level screens; a Stack piles screens on top of each other with a Back button.
 
 **Extra A2 questions to be ready for**
 - *Explain one useState binding.* `const [searchQuery, setSearchQuery] = useState('')`: `searchQuery` is the current text, `setSearchQuery` stores new text and re-renders. The TextInput reads `value={searchQuery}` and writes with `onChangeText={setSearchQuery}`.
@@ -581,3 +751,12 @@ Set `categoryWrapper.width` to `'50%'`.
 | `rowGap` | Space between wrapped lines | `rowGap: 12` |
 | `Alert.alert(title, msg)` | Native pop-up (no-op on web) | `'Category selected'` |
 | `array.map` + `key` | One component per item, stable identity | `key={category.id}` |
+| `router.push({ pathname, params })` | Open a screen on top (Back returns) | `'/category/[id]'`, `{ id: category.id }` |
+| `useLocalSearchParams<{ id: string }>()` | Read URL params (always strings) | `const { id } = …` |
+| `<Stack.Screen options={{ title }} />` | Set this screen's header title | `category?.name ?? 'Category'` |
+| `headerShown: false` | Hide the Stack header for a screen | the `(tabs)` group |
+| `unstable_settings.anchor` | Keep a route (Home) under deep-linked screens | `anchor: '(tabs)'` |
+| `array.find(fn)` | First match or `undefined` | `categories.find(item => item.id === id)` |
+| `a?.b` | Read `b` only if `a` exists | `category?.name` |
+| `a ?? b` | `b` when `a` is `null`/`undefined` | `?? 'Category'` |
+| `edges={['bottom']}` | Pad only some safe-area sides | category screen |

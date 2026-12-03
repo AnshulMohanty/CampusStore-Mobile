@@ -7,10 +7,10 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
-  Alert,
 } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 
 import CategoryCard from '@/components/CategoryCard';
 import { categories, type Category } from '@/data/categories';
@@ -20,13 +20,20 @@ export default function HomeScreen() {
   // Controlled search: the TextInput shows whatever is in this state.
   const [searchQuery, setSearchQuery] = useState('');
 
+  // useRouter is a Hook, so it is called at the top level of the component.
+  const router = useRouter();
+
   const clearSearch = () => {
     setSearchQuery('');
   };
 
-  // Called by CategoryCard with the category that was tapped (no navigation yet).
+  // Called by CategoryCard with the category that was tapped:
+  // open the one dynamic screen, /category/[id], for that category.
   const handleCategoryPress = (category: Category) => {
-    Alert.alert('Category selected', `You picked ${category.name}`);
+    router.push({
+      pathname: '/category/[id]',
+      params: { id: category.id },
+    });
   };
 
   return (

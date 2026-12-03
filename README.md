@@ -2,7 +2,7 @@
 
 Browse stationery, snacks, study gear, bottles and room essentials around campus. Browsing only — no checkout.
 
-![Demo](docs/demo/assignment-4-preview.gif)
+![Demo](docs/demo/assignment-5-preview.gif)
 
 ## Run it
 
@@ -19,10 +19,142 @@ Scan the QR code with **Expo Go** on your phone, or press `i` (iOS Simulator), `
 
 | Tag | What changed | Demo | Screens |
 |-----|--------------|------|---------|
+| [assignment-5](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-5) | 2-column `FlatList` catalog with header count, `ListEmptyComponent` for an empty category, a different "Category not found" view with Back to Home, safe-area edges, About tab, template cleanup | [video](docs/demo/assignment-5.mp4) | [1](docs/screenshots/a5-01-flatlist-grid.png) · [2](docs/screenshots/a5-02-empty-category.png) · [3](docs/screenshots/a5-03-not-found.png) · [4](docs/screenshots/a5-04-small-phone.png) |
 | [assignment-4](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-4) | Typed `Product` data (14 items linked by `categoryId`), `products.filter` per category, reusable `ProductCard` with typed `onAdd`, ADD → product-specific Alert | [video](docs/demo/assignment-4.mp4) | [1](docs/screenshots/a4-01-products.png) · [2](docs/screenshots/a4-02-snacks-products.png) |
 | [assignment-3](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-3) | Root Stack + `(tabs)` layout, one dynamic `/category/[id]` screen, `router.push` with params, `find` + `?.`/`??` fallback, "Category not found" | [video](docs/demo/assignment-3.mp4) | [1](docs/screenshots/a3-01-category-detail.png) · [2](docs/screenshots/a3-02-not-found.png) |
 | [assignment-2](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-2) | Controlled search with ✕ and preview, typed `Category` data, reusable `CategoryCard`, 3-column grid, category Alert | [video](docs/demo/assignment-2.mp4) | [1](docs/screenshots/a2-01-search-preview.png) · [2](docs/screenshots/a2-02-category-grid.png) |
 | [assignment-1](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-1) | Static CampusStore home: header, location row, search box, "Shop by Category" section | [video](docs/demo/assignment-1.mp4) | [1](docs/screenshots/a1-01-home.png) · [2](docs/screenshots/a1-02-search-typing.png) · [3](docs/screenshots/a1-03-small-phone.png) |
+
+
+## Navigation flow
+
+```mermaid
+flowchart TD
+  R["Root Stack<br/>src/app/_layout.tsx<br/>anchor: (tabs)"] --> T["(tabs) group — tab bar<br/>src/app/(tabs)/_layout.tsx"]
+  T --> H["Home  /<br/>(tabs)/index.tsx<br/>search · category grid"]
+  T --> E["Explore  /explore<br/>(tabs)/explore.tsx<br/>About CampusStore"]
+  H -- "tap CategoryCard → router.push('/category/[id]', { id })" --> C["Category  /category/[id]<br/>category/[id].tsx (Stack screen, header + back)"]
+  C -- "find → undefined" --> NF["🧭 Category not found<br/>Back to Home → router.back()"]
+  C -- "found, filter → 0 products" --> EM["📦 ListEmptyComponent"]
+  C -- "found, filter → n products" --> FL["2-column FlatList of ProductCards"]
+  FL -- "ADD → onAdd(product)" --> AL["Alert: Cart coming soon 🛒"]
+  C -- "header Back" --> H
+```
+
+## Folder tree
+
+```text
+src/
+  app/
+    _layout.tsx            # root Stack (+ anchor so Back always reaches Home)
+    (tabs)/
+      _layout.tsx          # tab navigator (AppTabs)
+      index.tsx            # Home: header, controlled search, category grid
+      explore.tsx          # About CampusStore
+    category/
+      [id].tsx             # one dynamic screen for every category
+  components/
+    CategoryCard.tsx       # reusable category card (typed onPress)
+    ProductCard.tsx        # reusable product card (typed onAdd)
+    app-tabs.tsx           # native tabs (iOS/Android)
+    app-tabs.web.tsx       # bottom tab bar for the web build
+    animated-icon*.tsx     # template splash overlay
+  data/
+    categories.ts          # Category type + 6 categories
+    products.ts            # Product type + 14 products
+  constants/theme.ts       # template colours used by the native tab bar
+```
+
+## TypeScript models
+
+```ts
+// src/data/categories.ts
+export type Category = {
+  id: string;
+  name: string;
+  image: string;
+};
+
+// src/data/products.ts
+export type Product = {
+  id: string;
+  categoryId: string; // must equal a Category.id
+  name: string;
+  price: number;      // number in data; "₹" is added in the UI
+  quantity: string;   // pack size, e.g. "200 pages"
+  image: string;
+};
+```
+
+**Relationship:** one `Category` has many `Product`s. `product.categoryId === category.id` links them, so the category screen uses `categories.find(...)` for the one category and `products.filter(...)` for all of its products. Category `'6'` (Campus Merch) intentionally has no products, to show the empty state.
+
+| Category (`id`) | Products |
+|---|---|
+| Stationery (`1`) | Spiral Notebook A5 ₹60 · Gel Pen Pack ₹50 · Highlighter Set ₹80 |
+| Snacks & Drinks (`2`) | Masala Peanuts ₹40 · Cold Coffee Can ₹45 · Oats Energy Bar ₹90 |
+| Study Gear (`3`) | Scientific Calculator ₹650 · Wired Earphones ₹299 · Clip-on Study Lamp ₹449 |
+| Bottles & Flasks (`4`) | Steel Water Bottle ₹399 · Insulated Coffee Flask ₹549 |
+| Room Essentials (`5`) | Extension Board ₹349 · Laundry Bag ₹149 · Desk Organizer ₹199 |
+| Campus Merch (`6`) | *(none yet: empty state)* |
+
+## Test scenarios
+
+| # | Scenario | Steps | Expected result |
+|---|----------|-------|-----------------|
+| 1 | Search preview | Type ` gel pens ` on Home | ✕ appears; "Searching for: gel pens" (trimmed) |
+| 2 | Clear search | Tap ✕ | Input empties; ✕ and preview disappear |
+| 3 | Whitespace only | Type spaces | ✕ shows, **no** preview |
+| 4 | Category grid | Open Home | 6 cards from the array, 3 per row, each with image + name |
+| 5 | Valid category | Tap **Stationery** | `/category/1`, header "Stationery", "3 products available", 2-column grid of exactly its 3 products, no tab bar |
+| 6 | Odd product count | Stationery (3 items) | Third card stays half width |
+| 7 | ADD alert | Tap ADD on Gel Pen Pack | Alert "Cart coming soon 🛒 — Gel Pen Pack (₹50) …" (phone/simulator) |
+| 8 | Valid but empty | Tap **Campus Merch** | Header + 📦 "No products in Campus Merch yet" |
+| 9 | Invalid id | Open `/category/999` | Different view: 🧭 "Category not found", header "Category", **Back to Home** button |
+| 10 | Back | Header back arrow, or Back to Home | Returns to Home with the search and grid intact |
+| 11 | Tabs | Tap Explore, then Home | Explore shows "About CampusStore"; Home is unchanged |
+| 12 | Small phone | iPhone SE size | Header, grid and 2-column products stay readable |
+
+Scenarios 1–11 pass in an automated browser run (Expo web, iPhone 13 size). It checks all 6 categories and all 14 ADD buttons; for the ADD alerts, the test script recorded the `Alert.alert` calls, because a browser can't show native alerts. I checked scenario 12 with iPhone SE–size screenshots (`a1-03`, `a5-04`).
+
+## Screenshots (every milestone)
+
+| A1 | A2 | A3 | A4 | A5 |
+|---|---|---|---|---|
+| <img src="docs/screenshots/a1-01-home.png" width="150" alt="A1 home" /> | <img src="docs/screenshots/a2-01-search-preview.png" width="150" alt="A2 search preview" /> | <img src="docs/screenshots/a3-01-category-detail.png" width="150" alt="A3 category detail" /> | <img src="docs/screenshots/a4-01-products.png" width="150" alt="A4 products" /> | <img src="docs/screenshots/a5-01-flatlist-grid.png" width="150" alt="A5 FlatList grid" /> |
+| <img src="docs/screenshots/a1-02-search-typing.png" width="150" alt="A1 typing" /> | <img src="docs/screenshots/a2-02-category-grid.png" width="150" alt="A2 category grid" /> | <img src="docs/screenshots/a3-02-not-found.png" width="150" alt="A3 not found" /> | <img src="docs/screenshots/a4-02-snacks-products.png" width="150" alt="A4 snacks products" /> | <img src="docs/screenshots/a5-02-empty-category.png" width="150" alt="A5 empty category" /> |
+| <img src="docs/screenshots/a1-03-small-phone.png" width="150" alt="A1 small phone" /> | | | | <img src="docs/screenshots/a5-03-not-found.png" width="150" alt="A5 not found" /> |
+
+---
+
+## Assignment 5 — Complete CampusStore Browsing Experience
+
+**Concepts:** `FlatList` · `data` · `renderItem` · `keyExtractor` · `numColumns` · `columnWrapperStyle` · `ListHeaderComponent` · `ListEmptyComponent` · conditional rendering · safe-area edges · flex layouts
+
+**What I built** (mapped to the spec requirements)
+
+1. **FlatList**: the category screen's ScrollView + map is replaced by `<FlatList data={categoryProducts} renderItem={({ item }) => …} keyExtractor={(item) => item.id} numColumns={2} />`.
+2. **Grid + header**: `columnWrapperStyle={{ gap: 12, marginBottom: 12 }}` gives consistent two-card rows. Each wrapper is `flex: 1` with `maxWidth: '48.5%'`, so the last card of an odd list doesn't stretch. `ListHeaderComponent` shows the category image, name and "N products available".
+3. **Empty category**: `ListEmptyComponent` shows an amber dashed 📦 box: "No products in Campus Merch yet — New stock drops every Monday". Campus Merch (`'6'`) is a real category with zero products, kept for this test.
+4. **Different not-found view**: an unknown id shows a full-screen 🧭 "Category not found", "We couldn't find category "999".", and a navy **Back to Home** button (`router.back()`). It has no list and no header card, so it looks clearly different from the empty state.
+5. **ADD**: still only the product-specific Alert. There's no cart.
+6. **Everything earlier still works**: header Back, tabs, Home search (✕ + preview + trim), the category grid and navigation. Home and Explore use `SafeAreaView edges={['top']}` (the tab bar owns the bottom); the category screen uses `edges={['bottom']}` (the Stack header owns the top).
+7. **README**: navigation flow, folder tree, TypeScript models, test scenarios and screenshots (above).
+
+**Polish (Class 1/2 tools only):** the Explore tab is now an **About CampusStore** screen (View, Text and ScrollView). Image boxes have a light background as a fallback while images load or if they fail. I removed unused template files (`external-link`, `hint-row`, `web-badge`, `ui/collapsible`, `themed-text`, `themed-view`, `use-theme`, `use-color-scheme`), so the app source sticks to Class 1/2 concepts.
+
+**How to test**: see [Test scenarios](#test-scenarios). Scenarios 5–9 are the new A5 checks.
+
+**Screenshots**
+
+<img src="docs/screenshots/a5-01-flatlist-grid.png" width="200" alt="Two-column FlatList with header count" /> <img src="docs/screenshots/a5-02-empty-category.png" width="200" alt="Empty Campus Merch category" /> <img src="docs/screenshots/a5-03-not-found.png" width="200" alt="Category not found with Back to Home" /> <img src="docs/screenshots/a5-04-small-phone.png" width="200" alt="Two columns on an iPhone SE" />
+
+**Change summary**
+
+- `src/app/category/[id].tsx`: `FlatList` (`data`, `renderItem`, `keyExtractor`, `numColumns`, `columnWrapperStyle`, `ListHeaderComponent`, `ListEmptyComponent`) replaces ScrollView + map. There's a new distinct not-found view with Back to Home (`router.back()`).
+- `src/app/(tabs)/index.tsx`: `SafeAreaView edges={['top']}`.
+- `src/app/(tabs)/explore.tsx`: rewritten as the About CampusStore screen.
+- Removed 9 unused template files.
+- `README.md`: the final sections (navigation flow, folder tree, models, test scenarios, screenshots). `LEARNINGS.md`: A5 cards (FlatList anatomy, windowed rendering, three-state flowchart, `columnWrapperStyle`, safe-area edges, app concept map) and viva answers Q8–Q9.
 
 ---
 

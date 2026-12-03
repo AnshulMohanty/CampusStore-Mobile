@@ -5,12 +5,13 @@ import {
   Text,
   Image,
   StyleSheet,
-  ScrollView,
+  FlatList,
+  Pressable,
   Alert,
 } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import ProductCard from '@/components/ProductCard';
 import { categories } from '@/data/categories';
@@ -20,6 +21,9 @@ import { products, type Product } from '@/data/products';
 export default function CategoryScreen() {
   // Read the [id] part of the URL (always a string).
   const { id } = useLocalSearchParams<{ id: string }>();
+
+  // Hooks go at the top level of the component.
+  const router = useRouter();
 
   // find returns the matching category, or undefined if the id is unknown.
   const category = categories.find((item) => item.id === id);
@@ -43,47 +47,63 @@ export default function CategoryScreen() {
       <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
 
       {category ? (
-        // FOUND: category header + its products
-        <ScrollView contentContainerStyle={styles.content}>
+        // FOUND: a two-column FlatList of this category's products
+        <FlatList
+          data={categoryProducts}
+          keyExtractor={(item) => item.id}
+          numColumns={2}
+          columnWrapperStyle={styles.row}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
 
-          <View style={styles.categoryHeader}>
-            <Image
-              source={{ uri: category.image }}
-              style={styles.categoryImage}
-              resizeMode="cover"
-              accessibilityLabel={category.name}
-            />
+          // HEADER: scrolls with the list
+          ListHeaderComponent={
+            <View style={styles.listHeader}>
+              <Image
+                source={{ uri: category.image }}
+                style={styles.categoryImage}
+                resizeMode="cover"
+                accessibilityLabel={category.name}
+              />
 
-            <View style={styles.categoryInfo}>
-              <Text style={styles.title}>
-                {category.name}
-              </Text>
+              <View style={styles.categoryInfo}>
+                <Text style={styles.title}>
+                  {category.name}
+                </Text>
 
-              <Text style={styles.countText}>
-                {categoryProducts.length} products available
-              </Text>
-            </View>
-          </View>
-
-          {/* PRODUCT GRID — one reusable ProductCard per filtered product */}
-          <View style={styles.productGrid}>
-            {categoryProducts.map((product) => (
-              <View key={product.id} style={styles.productWrapper}>
-                <ProductCard product={product} onAdd={handleAdd} />
+                <Text style={styles.countText}>
+                  {categoryProducts.length} products available
+                </Text>
               </View>
-            ))}
-          </View>
+            </View>
+          }
 
-          {/* NO PRODUCTS (a proper empty state comes with FlatList in A5) */}
-          {categoryProducts.length === 0 && (
-            <Text style={styles.noProducts}>
-              No products yet in {category.name}.
-            </Text>
+          // ONE CARD PER PRODUCT: renderItem receives { item }
+          renderItem={({ item }) => (
+            <View style={styles.productWrapper}>
+              <ProductCard product={item} onAdd={handleAdd} />
+            </View>
           )}
 
-        </ScrollView>
+          // EMPTY: a real category that has no products yet (e.g. Campus Merch)
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyEmoji}>
+                📦
+              </Text>
+
+              <Text style={styles.emptyTitle}>
+                No products in {category.name} yet
+              </Text>
+
+              <Text style={styles.emptyText}>
+                New stock drops every Monday — check back soon.
+              </Text>
+            </View>
+          }
+        />
       ) : (
-        // NOT FOUND: unknown id such as /category/999 — no crash
+        // NOT FOUND: unknown id such as /category/999 — a different view, no crash
         <View style={styles.notFound}>
           <Text style={styles.notFoundEmoji}>
             🧭
@@ -94,8 +114,19 @@ export default function CategoryScreen() {
           </Text>
 
           <Text style={styles.notFoundText}>
-            We couldn&apos;t find category &quot;{id}&quot;. Go back and pick one from Home.
+            We couldn&apos;t find category &quot;{id}&quot;.
           </Text>
+
+          <Pressable
+            style={styles.backButton}
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Back to Home"
+          >
+            <Text style={styles.backButtonText}>
+              Back to Home
+            </Text>
+          </Pressable>
         </View>
       )}
 
@@ -109,13 +140,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
   },
 
-  content: {
-    padding: 20,
-    paddingBottom: 40,
+  // FLATLIST
+  listContent: {
+    padding: 16,
+    paddingBottom: 32,
+    flexGrow: 1,
   },
 
-  // FOUND: CATEGORY HEADER
-  categoryHeader: {
+  // each row of 2 cards
+  row: {
+    gap: 12,
+    marginBottom: 12,
+  },
+
+  // maxWidth stops a lonely last card (odd count) from stretching full width
+  productWrapper: {
+    flex: 1,
+    maxWidth: '48.5%',
+  },
+
+  // LIST HEADER
+  listHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
@@ -150,27 +195,38 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // FOUND: PRODUCT GRID (2 columns: each wrapper is half the row)
-  productGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: 12,
-    marginHorizontal: -6,
+  // EMPTY CATEGORY (inside the list, under the header)
+  emptyBox: {
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FBBF24',
+    borderStyle: 'dashed',
+    borderRadius: 14,
+    padding: 24,
   },
 
-  productWrapper: {
-    width: '50%',
-    paddingHorizontal: 6,
+  emptyEmoji: {
+    fontSize: 40,
   },
 
-  noProducts: {
-    fontSize: 15,
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#0F172A',
+    textAlign: 'center',
+    marginTop: 8,
+  },
+
+  emptyText: {
+    fontSize: 14,
+    lineHeight: 20,
     color: '#64748B',
     textAlign: 'center',
-    marginTop: 24,
+    marginTop: 4,
   },
 
-  // NOT FOUND
+  // NOT FOUND (full screen, no list)
   notFound: {
     flex: 1,
     justifyContent: 'center',
@@ -179,7 +235,7 @@ const styles = StyleSheet.create({
   },
 
   notFoundEmoji: {
-    fontSize: 48,
+    fontSize: 56,
   },
 
   notFoundTitle: {
@@ -195,5 +251,19 @@ const styles = StyleSheet.create({
     color: '#64748B',
     textAlign: 'center',
     marginTop: 8,
+  },
+
+  backButton: {
+    backgroundColor: '#1E3A8A',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    marginTop: 20,
+  },
+
+  backButtonText: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
   },
 });

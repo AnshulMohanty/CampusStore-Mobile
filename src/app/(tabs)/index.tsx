@@ -37,7 +37,8 @@ export default function HomeScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    // Only the top edge: the tab bar already handles the bottom of the screen.
+    <SafeAreaView style={styles.container} edges={['top']}>
 
       {/* CAMPUS HEADER */}
       <View style={styles.header}>

@@ -47,6 +47,39 @@ mindmap
       typed onAdd callback
       import type
       ADD = Alert only
+    A5 FlatList
+      data + renderItem
+      keyExtractor
+      numColumns + columnWrapperStyle
+      ListHeaderComponent
+      ListEmptyComponent
+      empty vs not-found
+      router.back
+      safe-area edges
+```
+
+**How the whole app fits together**
+
+```mermaid
+flowchart LR
+  subgraph Data["src/data (typed mock arrays)"]
+    C["categories: Category[]"]
+    P["products: Product[]<br/>categoryId → category.id"]
+  end
+  subgraph Home["(tabs)/index.tsx"]
+    S["searchQuery (useState)<br/>✕ + preview"]
+    G["categories.map → CategoryCard"]
+  end
+  subgraph Cat["category/[id].tsx"]
+    F["find category"]
+    L["filter products → FlatList → ProductCard"]
+    A["ADD → Alert"]
+  end
+  C --> G
+  G -- "onPress → router.push /category/[id]" --> F
+  C --> F
+  P --> L
+  L --> A
 ```
 
 ---
@@ -834,6 +867,155 @@ const handleAdd = (product: Product) => {
 
 ---
 
+## A5 · Complete Browsing Experience (FlatList)
+
+### A5 · FlatList anatomy
+
+> **One-liner:** FlatList takes an array (`data`) and a function that draws one item (`renderItem`), and handles the scrolling, the grid, the header and the empty case for me.
+
+**Picture it**
+
+```text
+FlatList  contentContainerStyle={ padding:16, flexGrow:1 }
+┌──────────────────────────────────────────┐
+│ ListHeaderComponent                      │ ← scrolls with the list
+│ [img] Stationery · 3 products available  │
+├──────────────────────────────────────────┤
+│ row (columnWrapperStyle: gap 12)         │ ← numColumns={2}
+│ ┌────────────────┐  ┌────────────────┐   │
+│ │ renderItem     │  │ renderItem     │   │   item p1, item p2
+│ │ ProductCard p1 │  │ ProductCard p2 │   │   key = keyExtractor(item) = 'p1', 'p2'
+│ └────────────────┘  └────────────────┘   │
+│ ┌────────────────┐                       │ ← odd count: maxWidth keeps it half width
+│ │ ProductCard p3 │                       │
+│ └────────────────┘                       │
+└──────────────────────────────────────────┘
+data = [] → ListEmptyComponent is drawn instead of the rows (📦 "No products in … yet")
+```
+
+**Code I wrote** (`src/app/category/[id].tsx:51-89`)
+
+```tsx
+<FlatList
+  data={categoryProducts}
+  keyExtractor={(item) => item.id}
+  numColumns={2}
+  columnWrapperStyle={styles.row}
+  contentContainerStyle={styles.listContent}
+  ListHeaderComponent={<View style={styles.listHeader}>…{categoryProducts.length} products available…</View>}
+  renderItem={({ item }) => (
+    <View style={styles.productWrapper}>
+      <ProductCard product={item} onAdd={handleAdd} />
+    </View>
+  )}
+  ListEmptyComponent={<View style={styles.emptyBox}>…No products in {category.name} yet…</View>}
+/>
+```
+
+**Explain it like the viva:**
+- `data`: the array to show (my filtered `categoryProducts`).
+- `renderItem`: called once per item. It receives an object like `{ item, index }`; I destructure `{ item }` because I only need the product.
+- `keyExtractor`: returns a stable, unique **string** key for each item (`item.id`), like `key` in `map`.
+- `numColumns={2}`: puts two items in each row.
+- `ListHeaderComponent`: drawn above the first row and scrolls with the list.
+- `ListEmptyComponent`: drawn only when `data` is an empty array.
+
+**Common mistake:** `renderItem={(item) => <ProductCard product={item} …/>}`. `item` here is the *wrapper object* `{ item, index, … }`, not the product. Destructure: `({ item })`.
+
+**Quick self-test**
+
+<details><summary>What does <code>renderItem</code> receive? What does <code>keyExtractor</code> return?</summary>
+
+`renderItem` receives an object with `item` (one Product), `index` and more. `keyExtractor` receives the item and returns its unique string key (`'p1'`).
+</details>
+
+---
+
+### A5 · Windowed rendering: FlatList vs ScrollView + map
+
+> **One-liner:** ScrollView + map draws **every** item up front; FlatList draws only the items near the screen and recycles as you scroll.
+
+**Picture it**
+
+```text
+ScrollView + map (A4)                 FlatList (A5)
+┌─────────┐  all 1000 cards           ┌─────────┐  only a "window" of cards
+│ card 1  │  rendered at once,        │ card 1  │  around the screen exists;
+│ card 2  │  even off-screen          │ card 2  │  cards far away are not drawn
+│ …       │  → slow start, more       │ card 3  │  → fast start, less memory
+│ card 999│    memory                 └─────────┘
+│ card1000│                              ▲ more are drawn as you scroll
+└─────────┘
+```
+
+**Explain it like the viva:** With 14 products both work. But a real catalog could have thousands; ScrollView + map would build all of them before showing anything. FlatList's windowed rendering keeps the app fast. It also gives me `numColumns`, a header and an empty state for free.
+
+**When is ScrollView + map fine?** Short, fixed lists like my 6 category cards on Home, mixed with other content (header text, info card).
+
+---
+
+### A5 · Three states of the category screen
+
+> **One-liner:** an unknown id and an empty category are different situations, so they get different UIs.
+
+**Picture it**
+
+```mermaid
+flowchart TD
+  I["id from useLocalSearchParams"] --> F{"categories.find(...)"}
+  F -- undefined --> N["🧭 Category not found<br/>'We couldn't find category &quot;999&quot;'<br/>[Back to Home] → router.back()"]
+  F -- found --> P["products.filter(...)"]
+  P -- "length 0" --> E["FlatList → ListEmptyComponent<br/>📦 No products in Campus Merch yet"]
+  P -- "length n" --> G["FlatList → 2-column grid<br/>header: n products available"]
+```
+
+| Situation | Example | What I show |
+|---|---|---|
+| Valid category with products | `/category/1` | header + 2-column grid of 3 cards |
+| Valid category, 0 products | `/category/6` (Campus Merch) | header + amber dashed 📦 box *inside* the list |
+| Invalid id | `/category/999` | full-screen 🧭 "Category not found" + navy **Back to Home** button, no list |
+
+**Explain it like the viva:** "Not found" means the user followed a bad link: there's no category, so there's no header and no list, just a way back. "Empty" means the category is real but has no stock yet: I keep the header (name and "0 products available") and explain when stock arrives. Showing the same message for both would hide a broken link.
+
+---
+
+### A5 · `columnWrapperStyle` and the odd-count pitfall
+
+**Code I wrote** (`src/app/category/[id].tsx:151-160`)
+
+```tsx
+row: { gap: 12, marginBottom: 12 },
+productWrapper: { flex: 1, maxWidth: '48.5%' },
+```
+
+**Explain it like the viva:** With `numColumns={2}`, FlatList wraps each pair of items in a row View; `columnWrapperStyle` styles that row (a 12px gap between the two cards and 12px below each row). Each wrapper has `flex: 1`, so two cards share the row equally. When a category has an odd number of products, the last row has one card, and `flex: 1` would stretch it to full width. `maxWidth: '48.5%'` stops that, so it stays the same size as the others.
+
+---
+
+### A5 · Safe-area edges across the app
+
+| Screen | `edges` | Why |
+|---|---|---|
+| Home `(tabs)/index.tsx` | `['top']` | the tab bar already sits above the home indicator |
+| About `(tabs)/explore.tsx` | `['top']` | same as Home |
+| Category `category/[id].tsx` | `['bottom']` | the Stack header already handles the status bar/notch |
+
+---
+
+### A5 · `router.back()` from the not-found view
+
+**Code I wrote** (`src/app/category/[id].tsx:26`, `122`)
+
+```tsx
+const router = useRouter();
+…
+<Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back to Home">
+```
+
+**Explain it like the viva:** `router.back()` pops the current screen off the Stack, the same as the header back arrow. Because the root layout sets `unstable_settings.anchor = '(tabs)'`, Home is always underneath, even when `/category/999` was opened directly from a link.
+
+---
+
 ## 🎤 Viva answers (simple words, filled in as I go)
 
 | # | Question | My answer |
@@ -845,9 +1027,14 @@ const handleAdd = (product: Product) => {
 | Q5 | What happens with an unknown category ID? | The `[id]` screen still opens (it matches any id), but `categories.find` returns `undefined`. I never read `category.name` directly: the title uses `category?.name ?? 'Category'`, and a ternary shows the "Category not found" view instead of the details. So `/category/999` shows a friendly message, and Back still returns Home. No crash. |
 | Q6 | Why is `router.push` inside a press callback? | Navigation must happen only when the user taps. Inside the callback, `router.push` runs on the tap. If I called it directly in the component body, it would run on every render and navigate immediately. (The `useRouter()` Hook itself is called once at the top level, as Hooks must be.) |
 | Q7 | Why `find` for the category but `filter` for products? | I need exactly **one** category for the screen, so `find` (first match or `undefined`). A category has **many** products, so `filter` (an array of every match, possibly empty, like Campus Merch). |
-| Q8 | What does `renderItem` receive and what does `keyExtractor` return? | *(Assignment 5)* |
-| Q9 | When is FlatList better than ScrollView + map? | *(Assignment 5)* |
+| Q8 | What does `renderItem` receive and what does `keyExtractor` return? | `renderItem` receives an object with the current `item` (one Product) plus `index` and more, so I write `({ item }) => <ProductCard product={item} … />`. `keyExtractor` receives an item and returns its unique, stable **string** key, `item.id` (`'p1'`), which React uses to track each card. |
+| Q9 | When is FlatList better than ScrollView + map? | For long or growing lists. FlatList only renders the items near the screen (windowed rendering) and recycles them while scrolling, so it starts fast and uses less memory. It also has `numColumns`, header and empty components built in. ScrollView + map renders everything at once, which is fine for short fixed lists like my 6 categories. |
 | Q10 | Why is ADD only an Alert? | A real cart needs shared state across screens (Context/Redux), quantity management and persistence (AsyncStorage). Those aren't part of Class 1/2, and the spec says not to invent a cart. So ADD only shows a product-specific Alert, which still proves the typed `onAdd(product)` callback delivers the right product. |
+
+**Extra A5 questions to be ready for**
+- *Explain one FlatList prop in depth.* `ListEmptyComponent`: FlatList draws it only when `data` is `[]`. For Campus Merch (a real category with no products) it shows 📦 "No products in Campus Merch yet" under the header, which is different from the full-screen "Category not found" for a bad id.
+- *Why are "Category not found" and "No products" separate states?* One is a broken link (no category at all), the other is a real but empty shelf. Users need to know which one happened.
+- *Why `maxWidth: '48.5%'`?* So the single card in the last row of an odd-length list doesn't stretch to full width.
 
 **Extra A4 questions to be ready for**
 - *Explain the typed `onAdd` callback.* `onAdd: (product: Product) => void` means ProductCard must be given a function that takes a `Product`. On tap it calls `onAdd(product)` with its own product; the parent's `handleAdd` shows the alert.
@@ -919,3 +1106,13 @@ const handleAdd = (product: Product) => {
 | `import type { X }` | Import only a TypeScript type | `import type { Product }` |
 | `` `₹${price}` `` | Template string: data + display text | ADD alert message |
 | `width: '50%'` wrappers | 2-column flexWrap grid | `productWrapper` (A4) |
+| `FlatList data` | The array to render | `data={categoryProducts}` |
+| `renderItem={({ item }) => …}` | Draws one item (destructure `item`) | `<ProductCard product={item} … />` |
+| `keyExtractor` | Stable string key per item | `(item) => item.id` |
+| `numColumns` | Items per row (grid) | `numColumns={2}` |
+| `columnWrapperStyle` | Style of each row when `numColumns > 1` | `{ gap: 12, marginBottom: 12 }` |
+| `ListHeaderComponent` | JSX above the list, scrolls with it | category name + count |
+| `ListEmptyComponent` | JSX shown when `data` is empty | 📦 Campus Merch |
+| `contentContainerStyle` + `flexGrow: 1` | Padding; let content fill the screen | `listContent` |
+| `maxWidth: '48.5%'` | Stop the last odd card stretching | `productWrapper` |
+| `router.back()` | Pop the current screen | "Back to Home" button |

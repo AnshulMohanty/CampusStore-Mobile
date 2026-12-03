@@ -2,6 +2,8 @@
 
 One file to revise the whole course. Every concept I used in the app has a **concept card**: a one-liner, a picture, the real code from my project, the viva-style explanation, a common mistake and a quick self-test.
 
+> `file:line` references point to the code as it was at that assignment's git tag (`assignment-N`), because later assignments move and extend the same files.
+
 ## 🗺️ Concept map (everything learned so far)
 
 ```mermaid
@@ -19,6 +21,15 @@ mindmap
         flex 1
       ScrollView
       TextInput uncontrolled
+    A2 Interactive Home
+      useState
+      Controlled TextInput
+      Conditional rendering &&
+      Type aliases + Category[]
+      Props + typed callbacks
+      Pressable, Image, Alert
+      map + key
+      flexWrap grid
 ```
 
 ---
@@ -256,13 +267,265 @@ No. The input is uncontrolled, so the component never gets the typed text. That 
 
 ---
 
+## A2 · Interactive Home + Data-Driven Categories
+
+### A2 · useState & re-rendering
+
+> **One-liner:** state is a component's memory; calling the setter stores a new value and React re-renders the screen with it.
+
+**Picture it**
+
+```mermaid
+flowchart LR
+  K["User types 'g'"] --> O["onChangeText('g')"] --> S["setSearchQuery('g')"] --> R[HomeScreen re-renders] --> V["TextInput value = 'g'"]
+```
+
+**Code I wrote** (`src/app/index.tsx:21`)
+
+```tsx
+const [searchQuery, setSearchQuery] = useState('');
+```
+
+**Explain it like the viva:** `useState('')` gives me two things: the current value (`searchQuery`, starting as an empty string) and a function to change it (`setSearchQuery`). A normal variable would reset on every render and wouldn't redraw the screen. State survives re-renders, and every `setSearchQuery(...)` call makes React run `HomeScreen` again so the UI shows the new value.
+
+**Common mistake:** changing state directly (`searchQuery = 'abc'`). React doesn't notice, so nothing re-renders. Always use the setter.
+
+**Quick self-test**
+
+<details><summary>What are the two items returned by <code>useState</code>?</summary>
+
+The current value and the setter function: `[searchQuery, setSearchQuery]`.
+</details>
+
+<details><summary>Where must <code>useState</code> be called?</summary>
+
+At the top level of the component, not inside an `if`, a loop or a click handler (the Rules of Hooks).
+</details>
+
+---
+
+### A2 · Controlled vs uncontrolled TextInput
+
+> **One-liner:** a *controlled* input shows whatever is in state (`value`) and reports every change back (`onChangeText`). React is the single source of truth.
+
+**Picture it**
+
+```text
+A1 (uncontrolled)                 A2 (controlled)
+┌────────────┐                    ┌────────────┐  value={searchQuery}   ┌──────────────┐
+│ TextInput  │ keeps its own      │ TextInput  │ ◄───────────────────── │  searchQuery │
+│ (own text) │ text; my code      │            │ ─────────────────────► │   (state)    │
+└────────────┘ can't read it      └────────────┘  onChangeText=set…     └──────────────┘
+```
+
+**Code I wrote** (`src/app/index.tsx:85-86`)
+
+```tsx
+value={searchQuery}
+onChangeText={setSearchQuery}
+```
+
+**Explain it like the viva:** In A1 the input remembered its own text and my code couldn't read or clear it. Now `value` comes from state and `onChangeText` updates state on every keystroke. Because the text lives in state, I can clear it (`setSearchQuery('')`) and show a preview from it. That's why it's called "controlled": React controls what the input shows.
+
+**Common mistake:** `value={searchQuery}` without `onChangeText`. The input looks frozen, because every keystroke is replaced by the old state.
+
+**Quick self-test**
+
+<details><summary>How does the ✕ button empty the input?</summary>
+
+`clearSearch` calls `setSearchQuery('')`. The state becomes empty, React re-renders, and the input's `value` is now `''`.
+</details>
+
+---
+
+### A2 · Conditional rendering with `&&`
+
+> **One-liner:** `{condition && <Thing />}` draws `<Thing />` only when the condition is true.
+
+**Code I wrote** (`src/app/index.tsx:94`, `109-111`)
+
+```tsx
+{searchQuery.length > 0 && (
+  <Pressable onPress={clearSearch} accessibilityLabel="Clear search">…✕…</Pressable>
+)}
+
+{searchQuery.trim().length > 0 && (
+  <Text style={styles.searchPreview}>Searching for: {searchQuery.trim()}</Text>
+)}
+```
+
+**Explain it like the viva:** The ✕ appears as soon as there is any text (`length > 0`). The preview uses `trim()`, which removes spaces at both ends, so typing only spaces shows the ✕ but **no** preview. I don't filter the categories yet; the spec says preview only.
+
+**Common mistake:** writing `{searchQuery.length && …}`. When the length is `0`, React Native tries to render the number `0` as raw text inside a View and crashes. Always make the left side a real boolean (`> 0`).
+
+| Input typed | `length > 0` (✕) | `trim().length > 0` (preview) |
+|---|---|---|
+| `''` | ❌ | ❌ |
+| `'   '` | ✅ | ❌ |
+| `' gel pens '` | ✅ | ✅ shows `Searching for: gel pens` |
+
+**Quick self-test**
+
+<details><summary>Why does <code>"   "</code> show the ✕ but not the preview?</summary>
+
+Its length is 3, so the ✕ condition is true. `trim()` turns it into `''` with length 0, so the preview condition is false.
+</details>
+
+---
+
+### A2 · Type aliases & typed arrays
+
+> **One-liner:** `type Category = {…}` describes the shape of one object; `Category[]` means "an array of those".
+
+**Code I wrote** (`src/data/categories.ts:2-9`)
+
+```ts
+export type Category = {
+  id: string;
+  name: string;
+  image: string;
+};
+
+export const categories: Category[] = [ … ];
+```
+
+**Explain it like the viva:** The type is a contract. If I forget `image` or write `id: 1` (a number), TypeScript underlines it before the app even runs. Every component that receives a `Category` gets autocomplete for `category.name`, `category.image` and so on. The `id` is a string because route params (A3) are strings.
+
+**Common mistake:** thinking the type checks data at runtime. It only checks my source code while I develop.
+
+**Quick self-test**
+
+<details><summary>What does TypeScript say about <code>{ id: '7', name: 'Shoes' }</code> in <code>categories</code>?</summary>
+
+Error: property `image` is missing in type `{ id: string; name: string }` but required in type `Category`.
+</details>
+
+---
+
+### A2 · Props & callbacks (the reusable CategoryCard)
+
+> **One-liner:** the parent passes data *down* as props; the child calls a callback prop to tell the parent *up* that something happened.
+
+**Picture it**
+
+```mermaid
+flowchart LR
+  H["HomeScreen (parent)"] -- "category + onPress" --> C["CategoryCard (child)"]
+  C -- "tap → onPress(category)" --> F["handleCategoryPress(category)"]
+  F --> A["Alert: You picked Stationery"]
+```
+
+**Code I wrote** (`src/components/CategoryCard.tsx:12-21`)
+
+```tsx
+type CategoryCardProps = {
+  category: Category;
+  onPress: (category: Category) => void;
+};
+
+export default function CategoryCard({ category, onPress }: CategoryCardProps) {
+  return (
+    <Pressable onPress={() => onPress(category)} accessibilityRole="button" …>
+```
+
+**Explain it like the viva:** The card doesn't decide what a tap does; it just reports "this category was tapped". `onPress: (category: Category) => void` is a typed callback: a function that takes a `Category` and returns nothing. In A2 the parent shows an Alert; in A3 the parent will navigate instead, and the card won't need to change at all. That's why the card is reusable.
+
+**Common mistake:** `onPress={onPress(category)}`. That **calls** the function immediately while rendering (every card fires an alert on load). `() => onPress(category)` creates a function that runs **later**, when tapped.
+
+**Quick self-test**
+
+<details><summary>Why is the return type of <code>onPress</code> <code>void</code>?</summary>
+
+The card doesn't use any value the parent returns. It only needs to tell the parent about the tap.
+</details>
+
+---
+
+### A2 · Pressable, Image & Alert
+
+> **One-liner:** `Pressable` makes anything tappable, `Image` shows a picture from a URL, and `Alert.alert` shows a native pop-up.
+
+**Code I wrote** (`src/components/CategoryCard.tsx:27`, `src/app/index.tsx:28-30`)
+
+```tsx
+<Image source={{ uri: category.image }} style={styles.image} resizeMode="cover" accessibilityLabel={category.name} />
+
+const handleCategoryPress = (category: Category) => {
+  Alert.alert('Category selected', `You picked ${category.name}`);
+};
+```
+
+**Explain it like the viva:** `source={{ uri: … }}` has two sets of braces: the outer `{}` means "JavaScript expression in JSX" and the inner `{}` is an object with a `uri` key. A remote image has no size of its own, so I give it `width: '100%'` and `aspectRatio: 1` to make a square. Its light background colour is a simple fallback if the image fails to load. `accessibilityRole="button"` and `accessibilityLabel` let screen readers announce "Browse Stationery, button".
+
+**Common mistake:** forgetting the image size, so the image renders 0×0 and is invisible. Also: `Alert.alert` does nothing on web, so test alerts on a phone or simulator.
+
+---
+
+### A2 · `map` and keys
+
+> **One-liner:** `array.map(item => <JSX/>)` turns each data item into a component; each one needs a stable, unique `key`.
+
+**Code I wrote** (`src/app/index.tsx:138-142`)
+
+```tsx
+{categories.map((category) => (
+  <View key={category.id} style={styles.categoryWrapper}>
+    <CategoryCard category={category} onPress={handleCategoryPress} />
+  </View>
+))}
+```
+
+**Explain it like the viva:** Instead of writing six cards by hand, I write one card and let `map` repeat it for each item in the array. Adding a seventh category only means adding one object to `categories.ts`. The `key` lets React tell items apart between renders. I use `category.id` because it never changes, unlike the array index.
+
+**Common mistake:** `key={index}`. If items are reordered or removed, React mixes up which card is which.
+
+---
+
+### A2 · flexWrap grid maths
+
+> **One-liner:** a row with `flexWrap: 'wrap'` moves children to a new line when they run out of space, so fixed-width children make a grid.
+
+**Picture it**
+
+```text
+categoryGrid  flexDirection:'row'  flexWrap:'wrap'  marginHorizontal:-6
+┌──────────────┬──────────────┬──────────────┐
+│ 33.33%       │ 33.33%       │ 33.33%       │ ← 3 wrappers fill a row
+│ ┌──────────┐ │ ┌──────────┐ │ ┌──────────┐ │   paddingHorizontal:6 on each
+│ │Stationery│ │ │ Snacks & │ │ │Study Gear│ │   = 12px gap between cards
+│ └──────────┘ │ └──────────┘ │ └──────────┘ │
+├──────────────┼──────────────┼──────────────┤ ← 4th wrapper wraps to line 2 (rowGap:12)
+│  Bottles &   │    Room      │   Campus     │
+└──────────────┴──────────────┴──────────────┘
+```
+
+**Code I wrote** (`src/app/index.tsx:340-351`)
+
+```tsx
+categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, marginTop: 16, marginHorizontal: -6 },
+categoryWrapper: { width: '33.33%', paddingHorizontal: 6 },
+```
+
+**Explain it like the viva:** Three wrappers of `33.33%` fill one row exactly; the fourth no longer fits and wraps. Each wrapper has 6px padding on both sides, so neighbouring cards are 12px apart. The grid's `marginHorizontal: -6` cancels the outer 6px so the first and last cards line up with the title above.
+
+**Common mistake:** putting margin on the 33.33% item. Margin is added *outside* the width, so 3 × (33.33% + margin) > 100% and only two cards fit per row.
+
+**Quick self-test**
+
+<details><summary>How would I change the grid to 2 columns?</summary>
+
+Set `categoryWrapper.width` to `'50%'`.
+</details>
+
+---
+
 ## 🎤 Viva answers (simple words, filled in as I go)
 
 | # | Question | My answer |
 |---|----------|-----------|
 | Q1 | Why use `Text` instead of raw text inside `View`? | React Native has no browser. Every component becomes a native view, and only the native text view can draw characters (font, size, colour). Raw text inside a `View` has nowhere to be drawn, so React Native throws an error. Wrapping it in `<Text>` makes it render and lets me style it. |
-| Q2 | Why is the search input "controlled"? | *(Assignment 2)* |
-| Q3 | Why typed `Category[]` and `Product[]`? | *(Assignment 2/4)* |
+| Q2 | Why is the search input "controlled"? | Its text lives in React state. `value={searchQuery}` makes the input show the state, and `onChangeText={setSearchQuery}` updates the state on every keystroke. React is the single source of truth, so my code can read the text (for the preview) and clear it (✕ → `setSearchQuery('')`). |
+| Q3 | Why typed `Category[]` and `Product[]`? | The type is a contract for every item's shape. TypeScript catches a missing `image` or a number `id` while I'm coding, gives autocomplete, and guarantees that `CategoryCard` always gets a `name` and `image` to show. Untyped objects would only fail at runtime, on the phone. *(Product[]: Assignment 4)* |
 | Q4 | Why does `product.categoryId` refer to `category.id`? | *(Assignment 4)* |
 | Q5 | What happens with an unknown category ID? | *(Assignment 3)* |
 | Q6 | Why is `router.push` inside a press callback? | *(Assignment 3)* |
@@ -270,6 +533,11 @@ No. The input is uncontrolled, so the component never gets the typed text. That 
 | Q8 | What does `renderItem` receive and what does `keyExtractor` return? | *(Assignment 5)* |
 | Q9 | When is FlatList better than ScrollView + map? | *(Assignment 5)* |
 | Q10 | Why is ADD only an Alert? | *(Assignment 4)* |
+
+**Extra A2 questions to be ready for**
+- *Explain one useState binding.* `const [searchQuery, setSearchQuery] = useState('')`: `searchQuery` is the current text, `setSearchQuery` stores new text and re-renders. The TextInput reads `value={searchQuery}` and writes with `onChangeText={setSearchQuery}`.
+- *Explain one typed callback.* `onPress: (category: Category) => void` in `CategoryCardProps`: the card must receive a function that takes a `Category`. The card calls `onPress(category)` when tapped and the parent decides what happens.
+- *Why `() => onPress(category)` and not `onPress(category)`?* The arrow creates a function to run later on tap. Without it, the function runs immediately during render.
 
 **Extra A1 questions to be ready for**
 - *What does `flexDirection: 'row'` do?* It puts children side by side instead of stacked (React Native's default is column).
@@ -300,3 +568,16 @@ No. The input is uncontrolled, so the component never gets the typed text. That 
 | `contentContainerStyle` | Styles the inner content of a ScrollView | `scrollContent` padding |
 | `placeholder` | Hint text in an empty TextInput | `"Search notebooks, snacks, bottles…"` |
 | `accessibilityLabel` | What a screen reader announces | `"Search CampusStore"` |
+| `useState(initial)` | Component memory; returns `[value, setter]` | `const [searchQuery, setSearchQuery] = useState('')` |
+| `value` + `onChangeText` | Makes a TextInput controlled | `value={searchQuery}` `onChangeText={setSearchQuery}` |
+| `cond && <X/>` | Render `X` only when `cond` is true | ✕ button, "Searching for" preview |
+| `trim()` | Removes spaces at both ends of a string | `searchQuery.trim().length > 0` |
+| `Pressable` `onPress` | Makes something tappable | `onPress={() => onPress(category)}` |
+| `accessibilityRole` | Tells screen readers what it is | `"button"` on every Pressable |
+| `Image source={{ uri }}` | Shows a remote image (needs a size) | `width: '100%', aspectRatio: 1` |
+| `aspectRatio` | Height follows width (1 = square) | category and product images |
+| `numberOfLines` | Cuts text after N lines with "…" | category name `numberOfLines={2}` |
+| `flexWrap: 'wrap'` | Children wrap onto new lines → grid | `categoryGrid` |
+| `rowGap` | Space between wrapped lines | `rowGap: 12` |
+| `Alert.alert(title, msg)` | Native pop-up (no-op on web) | `'Category selected'` |
+| `array.map` + `key` | One component per item, stable identity | `key={category.id}` |

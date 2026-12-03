@@ -2,7 +2,7 @@
 
 Browse stationery, snacks, study gear, bottles and room essentials around campus. Browsing only — no checkout.
 
-![Demo](docs/demo/assignment-1-preview.gif)
+![Demo](docs/demo/assignment-2-preview.gif)
 
 ## Run it
 
@@ -19,7 +19,45 @@ Scan the QR code with **Expo Go** on your phone, or press `i` (iOS Simulator), `
 
 | Tag | What changed | Demo | Screens |
 |-----|--------------|------|---------|
+| [assignment-2](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-2) | Controlled search with ✕ and preview, typed `Category` data, reusable `CategoryCard`, 3-column grid, category Alert | [video](docs/demo/assignment-2.mp4) | [1](docs/screenshots/a2-01-search-preview.png) · [2](docs/screenshots/a2-02-category-grid.png) |
 | [assignment-1](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-1) | Static CampusStore home: header, location row, search box, "Shop by Category" section | [video](docs/demo/assignment-1.mp4) | [1](docs/screenshots/a1-01-home.png) · [2](docs/screenshots/a1-02-search-typing.png) · [3](docs/screenshots/a1-03-small-phone.png) |
+
+---
+
+## Assignment 2 — Interactive Home + Data-Driven Categories
+
+**Concepts:** `useState` · controlled `TextInput` · conditional rendering · `Pressable` · `Image` · `Alert` · type aliases · typed arrays · props + callbacks · `map`
+
+**What I built** (mapped to the spec requirements)
+
+1. **Controlled search**: `const [searchQuery, setSearchQuery] = useState('')` drives the TextInput through `value` / `onChangeText`. A round **✕** button appears only when the input isn't empty, and tapping it calls `setSearchQuery('')`.
+2. **Preview**: when `searchQuery.trim()` isn't empty, a line under the box shows **"Searching for: …"**. Nothing is filtered yet.
+3. **Data model**: `src/data/categories.ts` exports `type Category = { id: string; name: string; image: string }` and `categories: Category[]` with **6 campus categories**: Stationery, Snacks & Drinks, Study Gear, Bottles & Flasks, Room Essentials and Campus Merch.
+4. **Reusable card**: `src/components/CategoryCard.tsx` takes `category: Category` and a typed `onPress: (category: Category) => void`. It shows a square remote `Image` (with a light fallback background) and the name, inside an accessible `Pressable` (`accessibilityRole="button"`, label "Browse <name>").
+5. **Data-driven grid**: Home renders `categories.map(...)` with `key={category.id}` into a **3-column grid** made with `flexDirection: 'row'` + `flexWrap: 'wrap'` (each wrapper is `33.33%` wide).
+6. **Alert**: tapping a card shows `Alert.alert('Category selected', 'You picked <name>')` for that card. There's no navigation yet.
+
+The A1 header, location row, search box, intro text and store-timings card are all still there. I only updated the last sentence of the intro from "Category cards are coming next" to "Tap a category to start browsing".
+
+**How to test**
+
+1. Type `gel pens`. A ✕ appears and the preview reads **Searching for: gel pens**.
+2. Tap ✕. The input empties, and the ✕ and the preview both disappear.
+3. Type only spaces. The ✕ shows but there's **no** preview (`trim()` is empty).
+4. Six category cards show, each with an image and a name, in rows of three.
+5. Tap **Stationery**: the alert says "You picked Stationery". Tap **Bottles & Flasks**: the alert says "You picked Bottles & Flasks". (Alerts appear on a phone or simulator; `Alert.alert` does nothing in a web browser.)
+
+**Screenshots**
+
+<img src="docs/screenshots/a2-01-search-preview.png" width="250" alt="Search with the clear button and Searching for preview" /> <img src="docs/screenshots/a2-02-category-grid.png" width="250" alt="Three-column category grid" />
+
+**Change summary**
+
+- `src/app/index.tsx`: added the `searchQuery` state, the controlled TextInput, the ✕ clear button, the "Searching for" preview, the category grid from `categories.map` and `handleCategoryPress` (Alert).
+- `src/data/categories.ts` (new): the `Category` type and 6 categories with verified image URLs.
+- `src/components/CategoryCard.tsx` (new): the reusable, typed, accessible card with an `onPress` callback.
+- `LEARNINGS.md`: A2 concept cards (state flow and props/callback diagrams, `&&`, type aliases, map + keys, flexWrap maths), viva answers Q2–Q3 and new cheat-sheet rows.
+- `docs/`: A2 screenshots, demo video and submission sheet.
 
 ---
 

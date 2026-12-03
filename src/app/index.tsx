@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 import {
   View,
@@ -6,12 +6,28 @@ import {
   TextInput,
   StyleSheet,
   ScrollView,
+  Pressable,
+  Alert,
 } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import CategoryCard from '@/components/CategoryCard';
+import { categories, type Category } from '@/data/categories';
+
 
 export default function HomeScreen() {
+  // Controlled search: the TextInput shows whatever is in this state.
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const clearSearch = () => {
+    setSearchQuery('');
+  };
+
+  // Called by CategoryCard with the category that was tapped (no navigation yet).
+  const handleCategoryPress = (category: Category) => {
+    Alert.alert('Category selected', `You picked ${category.name}`);
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -54,7 +70,7 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* SEARCH SECTION (uncontrolled for now — no state yet) */}
+      {/* SEARCH SECTION (controlled with useState) */}
       <View style={styles.searchSection}>
         <View style={styles.searchContainer}>
 
@@ -66,9 +82,35 @@ export default function HomeScreen() {
             style={styles.searchInput}
             placeholder="Search notebooks, snacks, bottles…"
             placeholderTextColor="#94A3B8"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
             accessibilityLabel="Search CampusStore"
           />
+
+          {/* CLEAR BUTTON — only when there is text */}
+          {searchQuery.length > 0 && (
+            <Pressable
+              style={styles.clearButton}
+              onPress={clearSearch}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+            >
+              <Text style={styles.clearText}>
+                ✕
+              </Text>
+            </Pressable>
+          )}
         </View>
+
+        {/* SEARCH PREVIEW — only when the trimmed text is not empty (no filtering yet) */}
+        {searchQuery.trim().length > 0 && (
+          <Text style={styles.searchPreview}>
+            Searching for: {searchQuery.trim()}
+          </Text>
+        )}
       </View>
 
       {/* SCROLLABLE MAIN CONTENT */}
@@ -78,7 +120,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
 
-        {/* CATEGORY SECTION (cards come in Assignment 2) */}
+        {/* CATEGORY SECTION */}
         <View style={styles.categorySection}>
 
           <Text style={styles.sectionTitle}>
@@ -87,9 +129,21 @@ export default function HomeScreen() {
 
           <Text style={styles.introText}>
             Everything a hostel day needs — stationery for lectures, snacks for
-            late-night study, bottles for the walk to class. Category cards are
-            coming next.
+            late-night study, bottles for the walk to class. Tap a category to
+            start browsing.
           </Text>
+
+          {/* CATEGORY GRID — built from the categories array */}
+          <View style={styles.categoryGrid}>
+            {categories.map((category) => (
+              <View key={category.id} style={styles.categoryWrapper}>
+                <CategoryCard
+                  category={category}
+                  onPress={handleCategoryPress}
+                />
+              </View>
+            ))}
+          </View>
 
         </View>
 
@@ -229,6 +283,30 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
 
+  clearButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#E2E8F0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+
+  clearText: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#64748B',
+  },
+
+  searchPreview: {
+    fontSize: 13,
+    color: '#1E3A8A',
+    fontWeight: '600',
+    marginTop: 8,
+    marginLeft: 4,
+  },
+
   // SCROLL VIEW
   scrollView: {
     flex: 1,
@@ -256,6 +334,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     color: '#64748B',
+  },
+
+  // CATEGORY GRID (3 columns: each wrapper is a third of the row)
+  categoryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 12,
+    marginTop: 16,
+    marginHorizontal: -6,
+  },
+
+  categoryWrapper: {
+    width: '33.33%',
+    paddingHorizontal: 6,
   },
 
   // STORE INFO CARD

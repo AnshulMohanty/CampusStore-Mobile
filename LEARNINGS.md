@@ -39,6 +39,14 @@ mindmap
       find
       ?. and ??
       SafeAreaView edges
+    A4 Products
+      Product type + Product[]
+      categoryId relationship
+      filter vs find
+      ProductCard props
+      typed onAdd callback
+      import type
+      ADD = Alert only
 ```
 
 ---
@@ -684,20 +692,167 @@ const category = categories.find((item) => item.id === id);
 
 ---
 
+## A4 · Product Data and Reusable Cards
+
+### A4 · The Product model & the categoryId relationship
+
+> **One-liner:** every product stores the `id` of the category it belongs to (`categoryId`), so one category has many products.
+
+**Picture it**
+
+```mermaid
+erDiagram
+  CATEGORY ||--o{ PRODUCT : "has (via categoryId)"
+  CATEGORY {
+    string id PK "'1'"
+    string name "Stationery"
+    string image
+  }
+  PRODUCT {
+    string id PK "'p2'"
+    string categoryId FK "'1' = category.id"
+    string name "Gel Pen Pack"
+    number price "50"
+    string quantity "5 pens"
+    string image
+  }
+```
+
+**Code I wrote** (`src/data/products.ts:5-27`)
+
+```ts
+export type Product = {
+  id: string;
+  categoryId: string;
+  name: string;
+  price: number;
+  quantity: string;
+  image: string;
+};
+
+export const products: Product[] = [
+  { id: 'p2', categoryId: '1', name: 'Gel Pen Pack', price: 50, quantity: '5 pens', image: '…' },
+  …
+];
+```
+
+**Explain it like the viva:** I don't copy the category name into each product; I store a *reference*: `categoryId: '1'` means "this belongs to the category whose `id` is `'1'`" (Stationery). If I rename a category, no product changes. 14 products cover categories 1–5 (2–3 each). Category 6, Campus Merch, has none on purpose so I can test the empty state.
+
+**Why `price` is a number:** I could sort, add or compare prices later (`price < 100`). The `₹` is presentation, so it's added only in the UI (`₹{product.price}`). A string like `'₹50'` would break maths and mix data with display. `quantity` is text because it's a pack size label ("200 pages", "Pack of 3"), not a cart count.
+
+**Common mistake:** a typo in the field name (the class repo has `categoryID` vs `categoryId`), or a `categoryId` that doesn't match any category, so the product never shows up.
+
+**Quick self-test**
+
+<details><summary>Under which category does <code>{ categoryId: '4' }</code> appear?</summary>
+
+Bottles & Flasks, because `categories.find(c => c.id === '4')` is Bottles & Flasks.
+</details>
+
+---
+
+### A4 · `filter` vs `find`
+
+> **One-liner:** `find` → the **first** match (one item or `undefined`); `filter` → **every** match (an array, possibly empty).
+
+| Call | Input | Output |
+|---|---|---|
+| `categories.find(c => c.id === '1')` | 6 categories | `{ id: '1', name: 'Stationery', … }` |
+| `categories.find(c => c.id === '999')` | 6 categories | `undefined` |
+| `products.filter(p => p.categoryId === '1')` | 14 products | `[Spiral Notebook, Gel Pen Pack, Highlighter Set]` |
+| `products.filter(p => p.categoryId === '6')` | 14 products | `[]` (Campus Merch is empty) |
+
+**Code I wrote** (`src/app/category/[id].tsx:28`)
+
+```tsx
+const categoryProducts = products.filter((product) => product.categoryId === id);
+```
+
+**Explain it like the viva:** The screen shows exactly **one** category (so `find`) and **all** of its products (so `filter`). `filter` never changes the original `products` array; it returns a new one. An empty array is still a valid result, and I show "No products yet" for it.
+
+---
+
+### A4 · Reusable ProductCard with a typed `onAdd` callback
+
+> **One-liner:** one component draws every product; it reports the ADD tap to the parent instead of deciding what ADD does.
+
+**Picture it**
+
+```mermaid
+flowchart LR
+  S["CategoryScreen<br/>categoryProducts.map(...)"] -- "product + onAdd={handleAdd}" --> P["ProductCard"]
+  P -- "ADD tap → onAdd(product)" --> A["handleAdd(product)<br/>Alert: Gel Pen Pack (₹50)…"]
+```
+
+**Code I wrote** (`src/components/ProductCard.tsx:13-16`, `49`)
+
+```tsx
+type ProductCardProps = {
+  product: Product;
+  onAdd: (product: Product) => void;
+};
+…
+<Pressable onPress={() => onAdd(product)} accessibilityRole="button" accessibilityLabel={`Add ${product.name}`}>
+```
+
+**Explain it like the viva:** `ProductCardProps` guarantees every card gets a full `Product` and a function that accepts a `Product`. The card has **no** business logic: it doesn't know about Alerts or carts. Today the parent shows an Alert; if a real cart arrives later, only the parent's `handleAdd` changes.
+
+**The trap:** `onPress={onAdd(product)}` calls `onAdd` **while rendering**, so every card would fire an alert as soon as the screen opens. `onPress={() => onAdd(product)}` hands the Pressable a function to call **later**, on tap.
+
+**Common mistake:** writing the product JSX by hand three times. If the design changes, three copies need fixing. With `map` + one card, there's one place.
+
+---
+
+### A4 · `import type`
+
+> **One-liner:** `import type { Product }` imports only the TypeScript type; it disappears when the app is built.
+
+**Code I wrote** (`src/components/ProductCard.tsx:11`)
+
+```tsx
+import type { Product } from '@/data/products';
+```
+
+**Explain it like the viva:** The card needs the *shape* `Product` for its props, but not the `products` array itself. `import type` makes that clear and makes sure no data is bundled just for a type. In `[id].tsx` I use `import { products, type Product }` because there I need both the array (a value) and the type.
+
+---
+
+### A4 · ADD is only an Alert
+
+**Code I wrote** (`src/app/category/[id].tsx:31-36`)
+
+```tsx
+const handleAdd = (product: Product) => {
+  Alert.alert(
+    'Cart coming soon 🛒',
+    `${product.name} (₹${product.price}) will be addable once the cart launches.`
+  );
+};
+```
+
+**Explain it like the viva:** A real cart needs shared state across screens (Context or Redux), quantities and persistence (AsyncStorage). None of that is in Class 1/2, so the spec says ADD only shows a product-specific placeholder alert. The message uses the tapped product's name and price, which proves the right product reached the callback.
+
+---
+
 ## 🎤 Viva answers (simple words, filled in as I go)
 
 | # | Question | My answer |
 |---|----------|-----------|
 | Q1 | Why use `Text` instead of raw text inside `View`? | React Native has no browser. Every component becomes a native view, and only the native text view can draw characters (font, size, colour). Raw text inside a `View` has nowhere to be drawn, so React Native throws an error. Wrapping it in `<Text>` makes it render and lets me style it. |
 | Q2 | Why is the search input "controlled"? | Its text lives in React state. `value={searchQuery}` makes the input show the state, and `onChangeText={setSearchQuery}` updates the state on every keystroke. React is the single source of truth, so my code can read the text (for the preview) and clear it (✕ → `setSearchQuery('')`). |
-| Q3 | Why typed `Category[]` and `Product[]`? | The type is a contract for every item's shape. TypeScript catches a missing `image` or a number `id` while I'm coding, gives autocomplete, and guarantees that `CategoryCard` always gets a `name` and `image` to show. Untyped objects would only fail at runtime, on the phone. *(Product[]: Assignment 4)* |
-| Q4 | Why does `product.categoryId` refer to `category.id`? | *(Assignment 4)* |
+| Q3 | Why typed `Category[]` and `Product[]`? | The type is a contract for every item's shape. TypeScript catches a missing `image`, a number `id` or a string `price` while I'm coding, gives autocomplete, and guarantees that `CategoryCard` and `ProductCard` always get the fields they display (`name`, `image`, `price`, `quantity`). Untyped objects would only fail at runtime, on the phone. |
+| Q4 | Why does `product.categoryId` refer to `category.id`? | It's the link between the two arrays. A product doesn't copy its category; it stores the category's `id`. Then `products.filter(p => p.categoryId === id)` finds every product for the open category. If a `categoryId` didn't match a real `category.id`, that product would never appear anywhere. |
 | Q5 | What happens with an unknown category ID? | The `[id]` screen still opens (it matches any id), but `categories.find` returns `undefined`. I never read `category.name` directly: the title uses `category?.name ?? 'Category'`, and a ternary shows the "Category not found" view instead of the details. So `/category/999` shows a friendly message, and Back still returns Home. No crash. |
 | Q6 | Why is `router.push` inside a press callback? | Navigation must happen only when the user taps. Inside the callback, `router.push` runs on the tap. If I called it directly in the component body, it would run on every render and navigate immediately. (The `useRouter()` Hook itself is called once at the top level, as Hooks must be.) |
-| Q7 | Why `find` for the category but `filter` for products? | I need exactly **one** category for the screen, so `find` (first match or `undefined`). A category has **many** products, so `filter` (an array of every match, maybe empty). *(products: Assignment 4)* |
+| Q7 | Why `find` for the category but `filter` for products? | I need exactly **one** category for the screen, so `find` (first match or `undefined`). A category has **many** products, so `filter` (an array of every match, possibly empty, like Campus Merch). |
 | Q8 | What does `renderItem` receive and what does `keyExtractor` return? | *(Assignment 5)* |
 | Q9 | When is FlatList better than ScrollView + map? | *(Assignment 5)* |
-| Q10 | Why is ADD only an Alert? | *(Assignment 4)* |
+| Q10 | Why is ADD only an Alert? | A real cart needs shared state across screens (Context/Redux), quantity management and persistence (AsyncStorage). Those aren't part of Class 1/2, and the spec says not to invent a cart. So ADD only shows a product-specific Alert, which still proves the typed `onAdd(product)` callback delivers the right product. |
+
+**Extra A4 questions to be ready for**
+- *Explain the typed `onAdd` callback.* `onAdd: (product: Product) => void` means ProductCard must be given a function that takes a `Product`. On tap it calls `onAdd(product)` with its own product; the parent's `handleAdd` shows the alert.
+- *Why is price a number but quantity text?* Price is used for maths and the `₹` is display only; quantity is a label like "Pack of 3".
+- *What does `ProductCardProps` guarantee?* Every card receives a complete `Product` and an `onAdd` function with the right signature, or TypeScript shows an error.
 
 **Extra A3 questions to be ready for**
 - *Explain the `[id]` route.* `src/app/category/[id].tsx` is one screen for every category. The brackets make `id` a URL variable: `/category/3` renders this file with `id = '3'`, which I read with `useLocalSearchParams`.
@@ -760,3 +915,7 @@ const category = categories.find((item) => item.id === id);
 | `a?.b` | Read `b` only if `a` exists | `category?.name` |
 | `a ?? b` | `b` when `a` is `null`/`undefined` | `?? 'Category'` |
 | `edges={['bottom']}` | Pad only some safe-area sides | category screen |
+| `array.filter(fn)` | Every match, as a new array (maybe `[]`) | `products.filter(p => p.categoryId === id)` |
+| `import type { X }` | Import only a TypeScript type | `import type { Product }` |
+| `` `₹${price}` `` | Template string: data + display text | ADD alert message |
+| `width: '50%'` wrappers | 2-column flexWrap grid | `productWrapper` (A4) |

@@ -2,7 +2,7 @@
 
 Browse stationery, snacks, study gear, bottles and room essentials around campus. Browsing only — no checkout.
 
-![Demo](docs/demo/assignment-3-preview.gif)
+![Demo](docs/demo/assignment-4-preview.gif)
 
 ## Run it
 
@@ -19,9 +19,47 @@ Scan the QR code with **Expo Go** on your phone, or press `i` (iOS Simulator), `
 
 | Tag | What changed | Demo | Screens |
 |-----|--------------|------|---------|
+| [assignment-4](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-4) | Typed `Product` data (14 items linked by `categoryId`), `products.filter` per category, reusable `ProductCard` with typed `onAdd`, ADD → product-specific Alert | [video](docs/demo/assignment-4.mp4) | [1](docs/screenshots/a4-01-products.png) · [2](docs/screenshots/a4-02-snacks-products.png) |
 | [assignment-3](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-3) | Root Stack + `(tabs)` layout, one dynamic `/category/[id]` screen, `router.push` with params, `find` + `?.`/`??` fallback, "Category not found" | [video](docs/demo/assignment-3.mp4) | [1](docs/screenshots/a3-01-category-detail.png) · [2](docs/screenshots/a3-02-not-found.png) |
 | [assignment-2](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-2) | Controlled search with ✕ and preview, typed `Category` data, reusable `CategoryCard`, 3-column grid, category Alert | [video](docs/demo/assignment-2.mp4) | [1](docs/screenshots/a2-01-search-preview.png) · [2](docs/screenshots/a2-02-category-grid.png) |
 | [assignment-1](https://github.com/AnshulMohanty/CampusStore-Mobile/tree/assignment-1) | Static CampusStore home: header, location row, search box, "Shop by Category" section | [video](docs/demo/assignment-1.mp4) | [1](docs/screenshots/a1-01-home.png) · [2](docs/screenshots/a1-02-search-typing.png) · [3](docs/screenshots/a1-03-small-phone.png) |
+
+---
+
+## Assignment 4 — Product Data and Reusable Cards
+
+**Concepts:** `Product` type · typed array `Product[]` · relationship via `categoryId` · `find` / `filter` · `Image` · `Pressable` · typed `onAdd` callback · component props
+
+**What I built** (mapped to the spec requirements)
+
+1. **Product model**: `src/data/products.ts` exports `type Product = { id: string; categoryId: string; name: string; price: number; quantity: string; image: string }`.
+2. **Catalog**: **14 campus products**, with 2–3 in each of categories 1–5. Every `categoryId` matches a real `Category.id`. Campus Merch (`'6'`) has no products on purpose; it's the empty category for A5.
+3. **Reusable card**: `src/components/ProductCard.tsx` accepts `product: Product` and `onAdd: (product: Product) => void`.
+4. **Card content**: a square product image, the name (`numberOfLines={2}`), the pack size, the price as `₹{product.price}` and an amber **ADD** `Pressable` (`accessibilityLabel="Add <name>"`).
+5. **Filtering**: the category screen uses `products.filter(product => product.categoryId === id)` and renders the matches in a `ScrollView` with `categoryProducts.map(...)`, `key={product.id}` and a 2-column `flexWrap` grid. The header card shows "N products available". FlatList comes in A5.
+6. **ADD**: shows a product-specific Alert, *"Cart coming soon 🛒 — Gel Pen Pack (₹50) will be addable once the cart launches."* There's no cart state, no counters and no storage.
+7. **Unknown category**: `/category/999` still shows "Category not found". A valid category with no products (Campus Merch) shows "No products yet in Campus Merch."
+
+**How to test**
+
+1. Open **Stationery**. You see exactly Spiral Notebook A5, Gel Pen Pack and Highlighter Set.
+2. Tap **ADD** on Gel Pen Pack. The alert names *Gel Pen Pack (₹50)*. (Alerts show on a phone or simulator; `Alert.alert` does nothing in a web browser.)
+3. Go Back and open **Snacks & Drinks**. You see only Masala Peanuts, Cold Coffee Can and Oats Energy Bar. ADD on Cold Coffee Can names *Cold Coffee Can (₹45)*.
+4. Check every category: no product shows up under the wrong one. Campus Merch shows the "No products yet" message.
+5. Open `/category/999`. It still shows "Category not found". Search, the grid, tabs and Back still work.
+
+I checked steps 1–5 automatically in the browser for **all 6 categories and all 14 ADD buttons**. Because a browser can't show alerts, the test script recorded the `Alert.alert` calls instead, and each one had the right product name and price.
+
+**Screenshots**
+
+<img src="docs/screenshots/a4-01-products.png" width="250" alt="Stationery products in a two-column grid" /> <img src="docs/screenshots/a4-02-snacks-products.png" width="250" alt="Snacks and Drinks shows only its own products" />
+
+**Change summary**
+
+- `src/data/products.ts` (new): the `Product` type and 14 products linked to categories by `categoryId`. Price is a number.
+- `src/components/ProductCard.tsx` (new): the reusable, typed, accessible product card with an `onAdd` callback.
+- `src/app/category/[id].tsx`: the "products coming next" placeholder is replaced by a category header, `products.filter`, a ScrollView + `map` grid of ProductCards, `handleAdd` (Alert) and a "No products yet" message.
+- `LEARNINGS.md`: A4 cards (ER diagram, filter vs find table, typed `onAdd` and the `onPress` trap, `import type`, why price is a number) and viva answers Q3, Q4, Q7, Q10.
 
 ---
 

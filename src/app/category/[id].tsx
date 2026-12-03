@@ -6,12 +6,15 @@ import {
   Image,
   StyleSheet,
   ScrollView,
+  Alert,
 } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
+import ProductCard from '@/components/ProductCard';
 import { categories } from '@/data/categories';
+import { products, type Product } from '@/data/products';
 
 // ONE dynamic screen for every category: /category/1, /category/2, … /category/999
 export default function CategoryScreen() {
@@ -21,6 +24,17 @@ export default function CategoryScreen() {
   // find returns the matching category, or undefined if the id is unknown.
   const category = categories.find((item) => item.id === id);
 
+  // filter returns EVERY product whose categoryId matches (maybe none).
+  const categoryProducts = products.filter((product) => product.categoryId === id);
+
+  // ADD is only a placeholder: a product-specific alert, no cart state.
+  const handleAdd = (product: Product) => {
+    Alert.alert(
+      'Cart coming soon 🛒',
+      `${product.name} (₹${product.price}) will be addable once the cart launches.`
+    );
+  };
+
   return (
     // The Stack header already covers the top, so only protect the bottom edge.
     <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -29,40 +43,43 @@ export default function CategoryScreen() {
       <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
 
       {category ? (
-        // FOUND: show the selected category
+        // FOUND: category header + its products
         <ScrollView contentContainerStyle={styles.content}>
 
-          <View style={styles.heroCard}>
+          <View style={styles.categoryHeader}>
             <Image
               source={{ uri: category.image }}
-              style={styles.heroImage}
+              style={styles.categoryImage}
               resizeMode="cover"
               accessibilityLabel={category.name}
             />
 
-            <Text style={styles.title}>
-              {category.name}
-            </Text>
+            <View style={styles.categoryInfo}>
+              <Text style={styles.title}>
+                {category.name}
+              </Text>
 
-            <Text style={styles.idText}>
-              Category ID: {id}
-            </Text>
+              <Text style={styles.countText}>
+                {categoryProducts.length} products available
+              </Text>
+            </View>
           </View>
 
-          {/* PRODUCTS PLACEHOLDER (products arrive in Assignment 4) */}
-          <View style={styles.placeholderCard}>
-            <Text style={styles.placeholderEmoji}>
-              🛍️
-            </Text>
-
-            <Text style={styles.placeholderTitle}>
-              Products coming next
-            </Text>
-
-            <Text style={styles.placeholderText}>
-              The {category.name} shelf is being stocked. Check back in the next update.
-            </Text>
+          {/* PRODUCT GRID — one reusable ProductCard per filtered product */}
+          <View style={styles.productGrid}>
+            {categoryProducts.map((product) => (
+              <View key={product.id} style={styles.productWrapper}>
+                <ProductCard product={product} onAdd={handleAdd} />
+              </View>
+            ))}
           </View>
+
+          {/* NO PRODUCTS (a proper empty state comes with FlatList in A5) */}
+          {categoryProducts.length === 0 && (
+            <Text style={styles.noProducts}>
+              No products yet in {category.name}.
+            </Text>
+          )}
 
         </ScrollView>
       ) : (
@@ -97,64 +114,60 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
 
-  // FOUND: CATEGORY CARD
-  heroCard: {
+  // FOUND: CATEGORY HEADER
+  categoryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 14,
-    padding: 16,
-    alignItems: 'center',
+    padding: 12,
+    marginBottom: 16,
   },
 
-  heroImage: {
-    width: '100%',
-    aspectRatio: 16 / 9,
+  categoryImage: {
+    width: 56,
+    height: 56,
     borderRadius: 10,
     backgroundColor: '#E0E7FF',
   },
 
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#0F172A',
-    marginTop: 14,
+  categoryInfo: {
+    flex: 1,
+    marginLeft: 12,
   },
 
-  idText: {
+  title: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#0F172A',
+  },
+
+  countText: {
     fontSize: 13,
     color: '#64748B',
-    marginTop: 4,
+    marginTop: 2,
   },
 
-  // FOUND: PRODUCTS PLACEHOLDER
-  placeholderCard: {
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#FBBF24',
-    borderRadius: 14,
-    padding: 20,
-    alignItems: 'center',
-    marginTop: 16,
+  // FOUND: PRODUCT GRID (2 columns: each wrapper is half the row)
+  productGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 12,
+    marginHorizontal: -6,
   },
 
-  placeholderEmoji: {
-    fontSize: 32,
+  productWrapper: {
+    width: '50%',
+    paddingHorizontal: 6,
   },
 
-  placeholderTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#0F172A',
-    marginTop: 8,
-  },
-
-  placeholderText: {
-    fontSize: 14,
-    lineHeight: 20,
+  noProducts: {
+    fontSize: 15,
     color: '#64748B',
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: 24,
   },
 
   // NOT FOUND
